@@ -24,7 +24,7 @@
     "cf": "^1.0.0-beta.16",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
-    "vite": "8.3.8",
+    "vite": "^8.3.0",
     "wrangler": "^4.150.0"
   },
   "type": "module",
@@ -38,14 +38,6 @@
     "test": "node --test lib/",
     "db:migrate:local": "wrangler d1 migrations apply overlap --local --persist-to .cloudflare/state",
     "db:migrate:remote": "wrangler d1 migrations apply overlap --remote"
-  },
-  "overrides": {
-    "undici@7": "^7.30.1",
-    "fast-uri": "^3.1.9",
-    "fflate@0.7": "^0.7.5",
-    "ws": "^8.23.1",
-    "terser": "^5.51.4",
-    "zod": "^4.6.7"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
