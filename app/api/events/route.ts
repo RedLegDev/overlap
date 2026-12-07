@@ -10,8 +10,7 @@ import {
   randomToken,
   validateNewEvent,
 } from "@/lib/server";
-import { sendCreatedEmail, validEmail } from "@/lib/email";
-import { describeDays, formatMinute, zoneCity } from "@/lib/time";
+import { pollWhen, sendCreatedEmail, validEmail } from "@/lib/email";
 
 export async function POST(req: Request) {
   const blocked = await limited(req, "create");
@@ -63,7 +62,7 @@ export async function POST(req: Request) {
     try {
       await sendCreatedEmail(email, {
         title: input.title,
-        when: `${describeDays(input)} · ${formatMinute(input.start_min)} – ${formatMinute(input.end_min % 1440)} ${zoneCity(input.timezone)} time`,
+        when: pollWhen(input),
         shareUrl: `${origin}/e/${id}`,
         adminUrl: `${origin}/e/${id}#admin=${adminToken}`,
       });

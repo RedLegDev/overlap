@@ -15,6 +15,7 @@ import {
 } from "@/lib/time";
 import type { PublicEvent, PublicResponse } from "@/lib/server";
 import { gridKey } from "@/lib/remap";
+import { useTurnstile } from "./useTurnstile";
 import { CreateForm } from "./CreateForm";
 import { Grid, type Brush } from "./Grid";
 import { Segmented } from "./ui";
@@ -49,7 +50,7 @@ function writeStored(id: string, s: Stored) {
   } catch {}
 }
 
-export function EventView({ initial }: { initial: Initial }) {
+export function EventView({ initial, siteKey }: { initial: Initial; siteKey: string }) {
   const [event, setEvent] = useState(initial.event);
   const [responses, setResponses] = useState(initial.responses);
   const [stored, setStored] = useState<Stored>({});
@@ -68,6 +69,7 @@ export function EventView({ initial }: { initial: Initial }) {
   const [toast, setToast] = useState("");
   const [editing, setEditing] = useState(false);
   const [locking, setLocking] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const lockingRef = useRef(false);
   const version = useRef(initial.v);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -709,7 +711,27 @@ export function EventView({ initial }: { initial: Initial }) {
               Run this poll again
             </a>
           )}
+          {admin && !emailing && (
+            <button
+              onClick={() => setEmailing(true)}
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-1.5 text-sm font-medium text-ink-2 hover:border-ink/30"
+            >
+              Email me these links
+            </button>
+          )}
         </div>
+      )}
+      {!isNew && admin && emailing && (
+        <EmailLinks
+          siteKey={siteKey}
+          onSend={async (email, turnstile) => {
+            await api(`/api/events/${id}/email`, { method: "POST", token: admin, body: JSON.stringify({ email, turnstile }) });
+            track("Links Emailed");
+            setEmailing(false);
+            flash("Links sent");
+          }}
+          onCancel={() => setEmailing(false)}
+        />
       )}
       {admin && (
         <p className="-mt-2 mb-6 text-[13px] text-muted">
@@ -1258,6 +1280,86 @@ function LinkIcon() {
         strokeLinecap="round"
       />
     </svg>
+  );
+}
+
+function EmailLinks({
+  siteKey,
+  onSend,
+  onCancel,
+}: {
+  siteKey: string;
+  onSend: (email: string, turnstile: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const human = useTurnstile(siteKey);
+  useEffect(() => {
+    try {
+      setEmail(localStorage.getItem("overlap:email") ?? "");
+    } catch {}
+  }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      // Usually instant. If Turnstile shows a checkbox, give the person time to tick it.
+      const turnstile = await Promise.race([
+        human.token(),
+        new Promise<string>((resolve) => setTimeout(() => resolve(""), 45_000)),
+      ]);
+      await onSend(email.trim(), turnstile);
+      try {
+        localStorage.setItem("overlap:email", email.trim());
+      } catch {}
+    } catch (err) {
+      setError((err as Error).message);
+      human.reset();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mb-6 max-w-xl rounded-3xl border border-line bg-card p-4 sm:p-5 rise">
+      <label htmlFor="links-email" className="block text-sm font-medium text-ink-2 mb-2">
+        Email me the poll and organizer links
+      </label>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          id="links-email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          required
+          autoFocus
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          className="min-w-0 flex-1 rounded-xl border border-line bg-paper/60 px-4 py-2.5 text-[15px]"
+        />
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            disabled={busy}
+            className="flex-1 sm:flex-none rounded-xl bg-ink text-paper px-5 py-2.5 text-[15px] font-semibold hover:bg-ink-2 disabled:opacity-60"
+          >
+            {busy ? "Sending…" : "Send"}
+          </button>
+          <button type="button" onClick={onCancel} className="rounded-xl border border-line px-4 py-2.5 text-[15px] font-medium text-ink-2">
+            Cancel
+          </button>
+        </div>
+      </div>
+      <p className="mt-1.5 text-xs text-muted">One email with the poll link and your organizer link. The address isn&rsquo;t stored.</p>
+      {error && <p className="mt-2 text-sm text-redleg">{error}</p>}
+      <div ref={human.ref} className="empty:hidden mt-2" />
+    </form>
   );
 }
 

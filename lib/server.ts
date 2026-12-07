@@ -113,12 +113,23 @@ export async function limited(req: Request, which: "create" | "write") {
   return success ? null : fail(429, "Too many requests. Wait a minute and try again.");
 }
 
+/** Emailing links: one bucket per IP and one per poll, so a single poll can't be used to spam. */
+export async function emailLimited(req: Request, eventId: string) {
+  const limiter = env.EMAIL_LIMIT;
+  if (!limiter) return null;
+  const [ip, poll] = await Promise.all([
+    limiter.limit({ key: `ip:${clientIp(req)}` }),
+    limiter.limit({ key: `poll:${eventId}` }),
+  ]);
+  return ip.success && poll.success ? null : fail(429, "Too many emails. Wait a minute and try again.");
+}
+
 /** Verifies a Turnstile token. Skipped only on localhost; fails closed everywhere else. */
 export async function humanCheck(req: Request, token: unknown) {
   if (isLocal(req)) return null;
   if (!env.TURNSTILE_SECRET) {
-    console.error("TURNSTILE_SECRET is not set; refusing poll creation");
-    return fail(503, "Poll creation is temporarily unavailable.");
+    console.error("TURNSTILE_SECRET is not set; refusing request");
+    return fail(503, "This is temporarily unavailable. Try again later.");
   }
   if (typeof token !== "string" || !token) return fail(400, "Couldn't verify this browser. Reload and try again.");
   const body = new FormData();

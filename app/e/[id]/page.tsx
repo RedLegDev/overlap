@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EventView } from "@/components/EventView";
@@ -40,5 +41,5 @@ export default async function EventPage({ params }: Props) {
   const event = await getEvent(id);
   if (!event) notFound();
   const responses = await getResponses(id);
-  return <EventView initial={{ event: publicEvent(event), responses, v: event.updated_at }} />;
+  return <EventView initial={{ event: publicEvent(event), responses, v: event.updated_at }} siteKey={env.TURNSTILE_SITE_KEY} />;
 }

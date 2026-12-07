@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { redlegUrl } from "./site";
+import { describeDays, formatMinute, zoneCity, type EventShape } from "./time";
 
 const FROM = { email: "overlap@redleg.dev", name: "Overlap" };
 
@@ -9,6 +10,11 @@ const esc = (s: string) =>
 export function validEmail(raw: unknown) {
   const s = String(raw ?? "").trim();
   return s.length <= 254 && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(s) ? s : null;
+}
+
+/** The date/time line shown under the poll title. */
+export function pollWhen(e: EventShape) {
+  return `${describeDays(e)} · ${formatMinute(e.start_min)} – ${formatMinute(e.end_min % 1440)} ${zoneCity(e.timezone)} time`;
 }
 
 /** One-time email with the poll links. The address is never stored. */
